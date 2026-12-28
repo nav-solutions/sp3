@@ -2,7 +2,8 @@
 
 use crate::{
     header::{DataType, OrbitType, Version},
-    prelude::Epoch,
+    parsing::parse_epoch,
+    prelude::{Epoch, TimeScale},
     FormattingError, ParsingError,
 };
 
@@ -31,25 +32,7 @@ impl std::str::FromStr for Line1 {
             return Err(ParsingError::MalformedH1);
         }
 
-        let (y, m, d, hh, mm, ss, nanos) = (
-            &line[3..7].trim(),
-            &line[8..11].trim(),
-            &line[11..13].trim(),
-            &line[14..16].trim(),
-            &line[17..19].trim(),
-            &line[20..22].trim(),
-            &line[23..31].trim(),
-        );
-
-        let y = y.parse::<i32>().or(Err(ParsingError::Epoch))?;
-        let m = m.parse::<u8>().or(Err(ParsingError::Epoch))?;
-        let d = d.parse::<u8>().or(Err(ParsingError::Epoch))?;
-        let hh = hh.parse::<u8>().or(Err(ParsingError::Epoch))?;
-        let mm = mm.parse::<u8>().or(Err(ParsingError::Epoch))?;
-        let ss = ss.parse::<u8>().or(Err(ParsingError::Epoch))?;
-        let nanos = nanos.parse::<u32>().or(Err(ParsingError::Epoch))?;
-
-        let epoch = Epoch::from_gregorian_utc(y, m, d, hh, mm, ss, nanos * 10);
+        let epoch = parse_epoch(&line[3..31], TimeScale::UTC).or(Err(ParsingError::Epoch))?;
 
         let num_epochs = &line[32..40].trim();
         let num_epochs = num_epochs.parse::<u64>().or(Err(ParsingError::Epoch))?;

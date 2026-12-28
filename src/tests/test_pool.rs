@@ -150,6 +150,26 @@ mod test {
     }
 
     #[test]
+    fn rev_a_omitted_seconds() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/SP3/A/emr08874.sp3");
+        let sp3 = SP3::from_file(path).unwrap();
+        assert_eq!(sp3.header.version, Version::A);
+        assert_eq!(
+            sp3.header.release_epoch,
+            Epoch::from_gregorian_utc_at_midnight(1997, 1, 9)
+        );
+        assert_eq!(sp3.total_epochs(), 96);
+        for (i, epoch) in sp3.epochs_iter().enumerate() {
+            let hour = (i / 4) as u8;
+            let minute = (i % 4 * 15) as u8;
+            assert_eq!(
+                epoch,
+                Epoch::from_gregorian(1997, 1, 9, hour, minute, 0, 0, TimeScale::GPST)
+            );
+        }
+    }
+
+    #[test]
     #[cfg(feature = "flate2")]
     fn rev_a() {
         let prefix = PathBuf::new()
@@ -158,7 +178,6 @@ mod test {
             .join("A");
 
         for file in [
-            // "emr08874.sp3", // TODO ? THH:MM:SS with omitted seconds..
             // "sio06492.sp3", // TODO? THH:MM:SS with omitted seconds..
             "NGA0OPSRAP_20251850000_01D_15M_ORB.SP3.gz",
             "NGA0OPSRAP_20251860000_01D_15M_ORB.SP3.gz",

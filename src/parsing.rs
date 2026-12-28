@@ -39,20 +39,33 @@ fn new_epoch(content: &str) -> bool {
 }
 
 /// Parses [Epoch] from standard SP3 format
-fn parse_epoch(content: &str, timescale: TimeScale) -> Result<Epoch, ParsingError> {
-    let y = u32::from_str(content[0..4].trim()).or(Err(ParsingError::EpochParsing))?;
-    let m = u32::from_str(content[4..7].trim()).or(Err(ParsingError::EpochParsing))?;
-    let d = u32::from_str(content[7..10].trim()).or(Err(ParsingError::EpochParsing))?;
-    let hh = u32::from_str(content[10..13].trim()).or(Err(ParsingError::EpochParsing))?;
-    let mm = u32::from_str(content[13..16].trim()).or(Err(ParsingError::EpochParsing))?;
-    let ss = u32::from_str(content[16..19].trim()).or(Err(ParsingError::EpochParsing))?;
-    let _ss_fract = f64::from_str(content[20..27].trim()).or(Err(ParsingError::EpochParsing))?;
+pub(crate) fn parse_epoch(content: &str, timescale: TimeScale) -> Result<Epoch, ParsingError> {
+    let mut fields = content.split_ascii_whitespace();
+    let mut next = || fields.next().ok_or(ParsingError::EpochParsing);
+    let y = next()?.parse().or(Err(ParsingError::EpochParsing))?;
+    let m = next()?.parse().or(Err(ParsingError::EpochParsing))?;
+    let d = next()?.parse().or(Err(ParsingError::EpochParsing))?;
+    let hh = next()?.parse().or(Err(ParsingError::EpochParsing))?;
+    let mm = next()?.parse().or(Err(ParsingError::EpochParsing))?;
 
-    Epoch::from_str(&format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02} {}",
-        y, m, d, hh, mm, ss, timescale,
-    ))
-    .or(Err(ParsingError::Epoch))
+    // Older SP3-a products can omit the zero before the decimal point.
+    let (whole, fraction) = next()?.split_once('.').ok_or(ParsingError::EpochParsing)?;
+    let ss = if whole.is_empty() {
+        0
+    } else {
+        whole.parse().or(Err(ParsingError::EpochParsing))?
+    };
+
+    // Scale the digits as written, without rounding the fraction through a float.
+    if fraction.len() > 9 || !fraction.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(ParsingError::EpochParsing);
+    }
+    let nanos = fraction
+        .parse::<u32>()
+        .or(Err(ParsingError::EpochParsing))?
+        * 10_u32.pow(9 - fraction.len() as u32);
+
+    Epoch::maybe_from_gregorian(y, m, d, hh, mm, ss, nanos, timescale).or(Err(ParsingError::Epoch))
 }
 
 impl SP3 {
@@ -288,5 +301,24 @@ impl SP3 {
             comments,
             prod_attributes: None,
         })
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn fractional_epoch_seconds() {
+        for (field, nanos) in [("  .1250000", 125_000_000), (" 0.12500001", 125_000_010)] {
+            let epoch = parse_epoch(&format!("1997  1  9  0  0 {field}"), TimeScale::GPST).unwrap();
+            assert_eq!(
+                epoch,
+                Epoch::from_gregorian(1997, 1, 9, 0, 0, 0, nanos, TimeScale::GPST)
+            );
+        }
+        for field in ["x.00000000", ".", ".+125000", "0.0000000001"] {
+            assert!(parse_epoch(&format!("1997  1  9  0  0 {field}"), TimeScale::GPST).is_err());
+        }
     }
 }
