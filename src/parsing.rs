@@ -235,6 +235,7 @@ impl SP3 {
                             SP3Entry::from_position_km((entry.x_km, entry.y_km, entry.z_km))
                         };
 
+                        value.predicted_clock = entry.clock_prediction;
                         value.maneuver = entry.maneuver;
                         value.clock_event = entry.clock_event;
 

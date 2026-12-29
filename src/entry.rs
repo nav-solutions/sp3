@@ -1,7 +1,11 @@
 #[cfg(doc)]
 use crate::prelude::SP3Key;
 
-use crate::{formatting::CoordsFormatter, prelude::SV, FormattingError, Vector3D};
+use crate::{
+    formatting::{CoordsFormatter, ABSENT_CLOCK},
+    prelude::SV,
+    FormattingError, Vector3D,
+};
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -92,17 +96,16 @@ impl std::ops::SubAssign for SP3Entry {
             }
         }
 
-        if let Some(clock_us) = &mut self.clock_us {
-            if let Some(rhs) = rhs.clock_us {
-                *clock_us -= rhs;
-            }
-        }
+        // no clock residual if it is absent on either side
+        self.clock_us = self
+            .clock_us
+            .zip(rhs.clock_us)
+            .map(|(clock_us, rhs)| clock_us - rhs);
 
-        if let Some(clock_drift_ns) = &mut self.clock_drift_ns {
-            if let Some(rhs) = rhs.clock_drift_ns {
-                *clock_drift_ns -= rhs;
-            }
-        }
+        self.clock_drift_ns = self
+            .clock_drift_ns
+            .zip(rhs.clock_drift_ns)
+            .map(|(drift_ns, rhs)| drift_ns - rhs);
     }
 }
 
@@ -179,11 +182,10 @@ impl SP3Entry {
             CoordsFormatter::coordinates(self.position_km.2),
         );
 
-        if let Some(value) = self.clock_us {
-            formatted.push_str(&format!("{}", CoordsFormatter::coordinates(value)));
-        } else {
-            formatted.push_str("              ");
-        }
+        formatted.push_str(&format!(
+            "{}",
+            CoordsFormatter::coordinates(self.clock_us.unwrap_or(ABSENT_CLOCK))
+        ));
 
         formatted.push_str("              "); // deviations not handled yet
 
@@ -225,6 +227,8 @@ impl SP3Entry {
                     "{}",
                     CoordsFormatter::coordinates(drift_ns * 1.0E-2)
                 )); // 0.1 us
+            } else {
+                formatted.push_str(&format!("{}", CoordsFormatter::coordinates(ABSENT_CLOCK)));
             }
         }
 
@@ -367,7 +371,7 @@ mod test {
                     predicted_clock: false,
                     clock_us: None,
                 },
-                "PG01  15402.861499  21607.418873   -992.500669\n",
+                "PG01  15402.861499  21607.418873   -992.500669 999999.999999\n",
             );
             let mut buf = BufWriter::new(Utf8Buffer::new(1024));
 
@@ -398,7 +402,7 @@ mod test {
                     predicted_clock: false,
                     clock_us: None,
                 },
-                "PG01 -12593.593500  10170.327650 -20354.534400                                M\n",
+                "PG01 -12593.593500  10170.327650 -20354.534400 999999.999999                  M\n",
             );
             let mut buf = BufWriter::new(Utf8Buffer::new(1024));
 
@@ -429,7 +433,7 @@ mod test {
                     predicted_clock: true,
                     clock_us: None,
                 },
-                "PG01 -11044.805800 -10475.672350  21929.418200                             P\n",
+                "PG01 -11044.805800 -10475.672350  21929.418200 999999.999999               P\n",
             );
             let mut buf = BufWriter::new(Utf8Buffer::new(1024));
 
@@ -460,7 +464,7 @@ mod test {
                     predicted_clock: false,
                     clock_us: None,
                 },
-                "PG01 -11044.805800 -10475.672350  21929.418200                                 P\n",
+                "PG01 -11044.805800 -10475.672350  21929.418200 999999.999999                   P\n",
             );
             let mut buf = BufWriter::new(Utf8Buffer::new(1024));
 
@@ -491,7 +495,7 @@ mod test {
                     predicted_clock: true,
                     clock_us: None,
                 },
-                "PG01 -11044.805800 -10475.672350  21929.418200                             P   P\n",
+                "PG01 -11044.805800 -10475.672350  21929.418200 999999.999999               P   P\n",
             );
             let mut buf = BufWriter::new(Utf8Buffer::new(1024));
 
@@ -526,8 +530,8 @@ mod test {
                     predicted_clock: false,
                     clock_us: None,
                 },
-                "PG01  15402.861499  21607.418873   -992.500669
-VG01  -8880.949046 -23142.274905 -14050.679881\n",
+                "PG01  15402.861499  21607.418873   -992.500669 999999.999999
+VG01  -8880.949046 -23142.274905 -14050.679881 999999.999999\n",
             );
 
             let mut buf = BufWriter::new(Utf8Buffer::new(1024));
@@ -563,7 +567,7 @@ VG01  -8880.949046 -23142.274905 -14050.679881\n",
                     predicted_clock: false,
                     clock_us: None,
                 },
-                "PG01  15402.861499  21607.418873   -992.500669
+                "PG01  15402.861499  21607.418873   -992.500669 999999.999999
 VG01  -8880.949046 -23142.274905 -14050.679881      0.089376\n",
             );
 

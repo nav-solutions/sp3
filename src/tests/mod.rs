@@ -1,5 +1,7 @@
 pub mod formatting;
 
+#[cfg(feature = "flate2")]
+mod clock;
 mod interpolation;
 mod maneuver;
 mod parser_3c;

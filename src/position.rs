@@ -1,6 +1,7 @@
 //! Position & Clock data parsing
 use crate::{
     errors::ParsingError,
+    formatting::absent_clock,
     prelude::{Constellation, Version, SV},
 };
 
@@ -55,11 +56,13 @@ impl PositionEntry {
         let z = f64::from_str(line[32..46].trim())
             .or(Err(ParsingError::Coordinates(line[32..46].to_string())))?;
 
-        if line_len > 51 && !line[45..52].trim().eq("999999.") {
-            // clock data present
+        if line_len > 51 {
             let clk_data = f64::from_str(line[46..60].trim())
                 .or(Err(ParsingError::Clock(line[46..60].to_string())))?;
-            clock_us = Some(clk_data);
+
+            if !absent_clock(clk_data) {
+                clock_us = Some(clk_data);
+            }
         }
 
         if line_len > 74 && line[74..75].eq("E") {
@@ -178,10 +181,22 @@ mod test {
                 0.000000,
                 0.000000,
                 0.000000,
-                Some(999999.999999),
+                None,
                 false,
                 false,
                 true,
+                false,
+            ),
+            (
+                "PR09   9995.383030  -9478.810181 -21484.838867 999999.000000",
+                "R09",
+                9995.383030,
+                -9478.810181,
+                -21484.838867,
+                None,
+                false,
+                false,
+                false,
                 false,
             ),
         ] {

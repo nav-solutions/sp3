@@ -1,6 +1,7 @@
 //! Velocity entry parsing
 use crate::{
     errors::ParsingError,
+    formatting::absent_clock,
     prelude::{Constellation, Version, SV},
 };
 
@@ -45,13 +46,10 @@ impl VelocityEntry {
             .or(Err(ParsingError::Coordinates(line[32..46].to_string())))?
             * 1.0E-4;
 
-        if !line[45..52].trim().eq("999999.") {
-            /*
-             * Clock data present
-             */
-            let clk_data = f64::from_str(line[46..60].trim())
-                .or(Err(ParsingError::Clock(line[46..60].to_string())))?;
+        let clk_data = f64::from_str(line[46..60].trim())
+            .or(Err(ParsingError::Clock(line[46..60].to_string())))?;
 
+        if !absent_clock(clk_data) {
             clock = Some(clk_data);
         }
 
@@ -90,5 +88,10 @@ mod test {
         assert!((vy - -2.3142274905).abs() < 1.0E-12);
         assert!((vz - -1.4050679881).abs() < 1.0E-12);
         assert_eq!(clk, Some(0.089376));
+
+        // absent clock rate
+        let content = "V  1  -8880.949046 -23142.274905 -14050.679881 999999.999999";
+        let entry = VelocityEntry::parse(content, Version::A).unwrap();
+        assert_eq!(entry.to_parts().2, None);
     }
 }

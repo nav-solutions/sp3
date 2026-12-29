@@ -23,9 +23,10 @@ impl SP3 {
     ///     // residual position is null
     ///     assert_eq!(v.position_km, (0.0, 0.0, 0.0));
     ///
-    ///     // residual clock exists
-    ///     let clock_us = v.clock_us.unwrap();
-    ///     assert_eq!(clock_us, 0.0);
+    ///     // residual clock exists, unless the clock was absent
+    ///     if let Some(clock_us) = v.clock_us {
+    ///         assert_eq!(clock_us, 0.0);
+    ///     }
     /// }
     /// ```
     pub fn substract(&self, rhs: &Self) -> Self {
