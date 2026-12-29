@@ -14,6 +14,15 @@ use flate2::{write::GzEncoder, Compression as GzCompression};
 
 use hifitime::efmt::{Format, Formatter};
 
+/// Value of the clock field when the clock offset (or rate) is bad or absent.
+pub(crate) const ABSENT_CLOCK: f64 = 999_999.999_999;
+
+/// Returns true if this clock field is bad or absent.
+/// Only the six integer nines are required by the standard.
+pub(crate) fn absent_clock(value: f64) -> bool {
+    value.trunc() == ABSENT_CLOCK.trunc()
+}
+
 pub(crate) struct CoordsFormatter {
     value: f64,
     width: usize,
